@@ -1,0 +1,30 @@
+{
+  "name": "StarterTemplate",
+  "version": "1.0.0",
+  "description": "Canonical Luno Starter Template — combines lazy-loaded 3D (ThreeJSLoader, HDR, Line2, GLB), UITools dialogs + SVG syntax, and DocumentReader Living Docs.",
+  "type": "luno-web-app",
+  "mainClass": "StarterTemplate",
+  "entrypoint": {
+    "file": "StarterTemplate.js",
+    "class": "StarterTemplate",
+    "method": "run"
+  },
+  "main": [
+    "StarterTemplateDocs.js",
+    "StarterTemplate.js"
+  ],
+  "library": [
+    "DomBasics.js",
+    "UITools.js"
+  ],
+  "styles": [
+    "starterTemplate.css"
+  ],
+  "visibilitySets": {
+    "lean": [
+      "StarterTemplate/luno.json",
+      "StarterTemplate/StarterTemplate.js",
+      "StarterTemplate/StarterTemplateDocs.js"
+    ]
+  }
+}
