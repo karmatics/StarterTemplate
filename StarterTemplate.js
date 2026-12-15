@@ -567,152 +567,154 @@ class StarterTemplate {
   }
 
   _openControlsDialog() {
-      const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
-      const feedback = makeElement('div', { className: 'st-status' }, 'Ready.');
-      this._feedbackEl = feedback;
-      const sizeReadout = makeElement('div', { style: { fontSize: '10px', color: '#8b949e', fontFamily: 'monospace' } }, 'Dialog: —');
+        const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
+        const feedback = makeElement('div', { className: 'st-status' }, 'Ready.');
+        this._feedbackEl = feedback;
+        const sizeReadout = makeElement('div', { style: { fontSize: '10px', color: '#8b949e', fontFamily: 'monospace' } }, 'Dialog: —');
 
-      const children = [];
+        const children = [];
 
-      if (this.enable3D) {
-        const makeToggle = (id, label, checked, onChange) => {
-          const chk = makeElement('input', { type: 'checkbox', id, checked, onchange: (e) => onChange(e.target.checked) });
-          return makeElement('label', { className: 'st-chk-row', htmlFor: id }, [chk, label]);
-        };
+        if (this.enable3D) {
+          const makeToggle = (id, label, checked, onChange) => {
+            const chk = makeElement('input', { type: 'checkbox', id, checked, onchange: (e) => onChange(e.target.checked) });
+            return makeElement('label', { className: 'st-chk-row', htmlFor: id }, [chk, label]);
+          };
 
-        const btnColors = makeElement('button', {
-          className: 'st-ctrl-btn primary',
-          onclick: () => {
-            this._randomizeColors();
-            feedback.textContent = 'Colors updated ' + new Date().toLocaleTimeString();
+          const btnColors = makeElement('button', {
+            className: 'st-ctrl-btn primary',
+            onclick: () => {
+              this._randomizeColors();
+              feedback.textContent = 'Colors updated ' + new Date().toLocaleTimeString();
+            }
+          }, '🎲 Randomize Colors');
+
+          const cadToolsSlot = makeElement('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } });
+          const renderCadControls = () => {
+            cadToolsSlot.innerHTML = '';
+            if (!this._cadToolsLoaded) {
+              cadToolsSlot.appendChild(makeElement('button', {
+                className: 'st-ctrl-btn',
+                onclick: async () => {
+                  feedback.textContent = 'Loading AccuDraw & CAD tools...';
+                  await this._ensureAccuDrawLoaded();
+                  renderCadControls();
+                  feedback.textContent = 'AccuDraw ready (pick a tool or press K for shortcuts).';
+                }
+              }, '🧭 Load AccuDraw & Tools'));
+              return;
+            }
+
+            const tools = [
+              { id: 'orbit', label: 'Orbit' },
+              { id: 'path', label: 'Line' },
+              { id: 'curve', label: 'Curve' },
+              { id: 'arc', label: 'Arc' },
+              { id: 'rectangle', label: 'Rect' },
+              { id: 'circle', label: 'Circle' },
+              { id: 'move', label: 'Move' },
+              { id: 'delete', label: 'Del' },
+              { id: 'manipulate', label: 'Gizmo' }
+            ];
+            const pillRow = makeElement('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap' } }, tools.map(t =>
+              makeElement('button', {
+                className: 'st-ctrl-btn' + (this._activeCadTool === t.id ? ' primary' : ''),
+                style: { flex: '1 1 46px', padding: '4px 5px', fontSize: '11px' },
+                onclick: async () => {
+                  await this._selectCadTool(t.id);
+                  renderCadControls();
+                  feedback.textContent = 'Tool: ' + t.label;
+                }
+              }, t.label)
+            ));
+            cadToolsSlot.appendChild(pillRow);
+          };
+          this._renderCadControls = renderCadControls;
+          renderCadControls();
+
+          const advViewSlot = makeElement('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } });
+          this._advViewSlot = advViewSlot;
+          if (typeof this._renderAdvancedViewControls === 'function') {
+            this._renderAdvancedViewControls(advViewSlot, feedback);
           }
-        }, '🎲 Randomize Colors');
 
-        // Lazy-loaded AccuDraw CAD & 3D Manipulation Tools bar
-        const cadToolsSlot = makeElement('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } });
-        const renderCadControls = () => {
-          cadToolsSlot.innerHTML = '';
-          if (!this._cadToolsLoaded) {
-            cadToolsSlot.appendChild(makeElement('button', {
-              className: 'st-ctrl-btn',
-              onclick: async () => {
-                feedback.textContent = 'Loading AccuDraw & CAD tools...';
-                await this._ensureAccuDrawLoaded();
-                renderCadControls();
-                feedback.textContent = 'AccuDraw ready (pick a tool or Move a shape).';
-              }
-            }, '🧭 Load AccuDraw & Tools'));
-            return;
-          }
+          const dropZone = makeElement('div', { className: 'st-drop-zone' }, 'Drop .glb 3D model here');
+          dropZone.ondragover = (e) => { e.preventDefault(); dropZone.classList.add('dragover'); };
+          dropZone.ondragleave = () => { dropZone.classList.remove('dragover'); };
+          dropZone.ondrop = (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.name.toLowerCase().endsWith('.glb')) {
+              this._loadGLB(file, feedback);
+            } else {
+              feedback.textContent = 'Please drop a .glb file.';
+            }
+          };
 
-          const tools = [
-            { id: 'orbit', label: 'Orbit' },
-            { id: 'smartline', label: 'Line' },
-            { id: 'rectangle', label: 'Rect' },
-            { id: 'circle', label: 'Circle' },
-            { id: 'manipulate', label: 'Move' }
-          ];
-          const pillRow = makeElement('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap' } }, tools.map(t =>
-            makeElement('button', {
-              className: 'st-ctrl-btn' + (this._activeCadTool === t.id ? ' primary' : ''),
-              style: { flex: '1 1 42px', padding: '4px 5px', fontSize: '11px' },
-              onclick: async () => {
-                await this._selectCadTool(t.id);
-                renderCadControls();
-                feedback.textContent = 'Tool: ' + t.label;
-              }
-            }, t.label)
-          ));
-          cadToolsSlot.appendChild(pillRow);
-        };
-        renderCadControls();
-
-        // Lazy-loaded Advanced View Controls slot (CameraViewTools + ViewDepth3D)
-        const advViewSlot = makeElement('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } });
-        this._advViewSlot = advViewSlot;
-        if (typeof this._renderAdvancedViewControls === 'function') {
-          this._renderAdvancedViewControls(advViewSlot, feedback);
+          children.push(
+            btnColors,
+            makeToggle('st-env-chk', 'HDR Environment Map', this.envEnabled, (on) => {
+              this.envEnabled = on;
+              if (this.app) this.app.setEnvironment(on);
+              feedback.textContent = on ? 'Environment map ON' : 'Environment map OFF';
+            }),
+            makeToggle('st-line-chk', 'Thick Line Halo (Line2)', true, (on) => {
+              if (this.thickLine) this.thickLine.visible = on;
+              feedback.textContent = on ? 'Thick line ON' : 'Thick line OFF';
+            }),
+            makeToggle('st-grid-chk', 'Ground Grid', true, (on) => {
+              if (this.grid) this.grid.visible = on;
+              feedback.textContent = on ? 'Grid ON' : 'Grid OFF';
+            }),
+            makeToggle('st-hover-chk', 'Enable hover', this.raycastingEnabled, (on) => {
+              this.raycastingEnabled = on;
+              feedback.textContent = on ? 'Hover ON' : 'Hover OFF';
+            }),
+            cadToolsSlot,
+            advViewSlot,
+            dropZone
+          );
         }
 
-        const dropZone = makeElement('div', { className: 'st-drop-zone' }, 'Drop .glb 3D model here');
-        dropZone.ondragover = (e) => { e.preventDefault(); dropZone.classList.add('dragover'); };
-        dropZone.ondragleave = () => { dropZone.classList.remove('dragover'); };
-        dropZone.ondrop = (e) => {
-          e.preventDefault();
-          dropZone.classList.remove('dragover');
-          const file = e.dataTransfer.files[0];
-          if (file && file.name.toLowerCase().endsWith('.glb')) {
-            this._loadGLB(file, feedback);
-          } else {
-            feedback.textContent = 'Please drop a .glb file.';
-          }
-        };
+        const svgShowcase = makeElement('div', { className: 'st-svg-box' }, [
+          makeElement('span', { style: { fontSize: '11px', color: '#8b949e' } }, [
+            ['strong', { style: { color: '#00f2fe' } }, 'svg:'], ' syntax'
+          ]),
+          makeElement('svg:svg', { width: 108, height: 28, viewBox: '0 0 108 28' }, [
+            ['svg:rect', { x: 4, y: 4, width: 20, height: 20, rx: 4, fill: '#00f2fe', stroke: '#0d1117', 'stroke-width': 1.5 }],
+            ['svg:polygon', { points: '48,4 60,24 36,24', fill: '#facc15' }],
+            ['svg:circle', { cx: 78, cy: 14, r: 10, fill: '#ff5e7e' }],
+            ['svg:path', { d: 'M 94 22 Q 100 4 106 22', fill: 'none', stroke: '#3fb950', 'stroke-width': 2.5, 'stroke-linecap': 'round' }]
+          ])
+        ]);
 
-        children.push(
-          btnColors,
-          makeToggle('st-env-chk', 'HDR Environment Map', this.envEnabled, (on) => {
-            this.envEnabled = on;
-            if (this.app) this.app.setEnvironment(on);
-            feedback.textContent = on ? 'Environment map ON' : 'Environment map OFF';
-          }),
-          makeToggle('st-line-chk', 'Thick Line Halo (Line2)', true, (on) => {
-            if (this.thickLine) this.thickLine.visible = on;
-            feedback.textContent = on ? 'Thick line ON' : 'Thick line OFF';
-          }),
-          makeToggle('st-grid-chk', 'Ground Grid', true, (on) => {
-            if (this.grid) this.grid.visible = on;
-            feedback.textContent = on ? 'Grid ON' : 'Grid OFF';
-          }),
-          makeToggle('st-hover-chk', 'Enable hover', this.raycastingEnabled, (on) => {
-            this.raycastingEnabled = on;
-            feedback.textContent = on ? 'Hover ON' : 'Hover OFF';
-          }),
-          cadToolsSlot,
-          advViewSlot,
-          dropZone
-        );
+        const btnExtraDialog = makeElement('button', {
+          className: 'st-ctrl-btn',
+          onclick: () => this._spawnExtraDialog()
+        }, '🪟 Spawn Dialog Demo');
+
+        children.push(svgShowcase, btnExtraDialog, feedback, sizeReadout);
+
+        const content = makeElement('div', { className: 'st-ctrl-group' }, children);
+        const dlgW = isMobile ? Math.min(270, window.innerWidth - 24) : 260;
+        const dlgH = this.enable3D ? (isMobile ? 270 : 420) : 210;
+        const posX = isMobile ? 12 : 16;
+        const posY = isMobile ? Math.max(54, window.innerHeight - dlgH - 16) : 58;
+
+        this.controlsDialog = UITools.makeDialog({
+          env: this.env,
+          title: 'Controls',
+          contentElement: content,
+          size: [dlgW, dlgH],
+          position: [posX, posY],
+          onGeometryChange: (_box, geo) => {
+            if (geo?.inner) {
+              sizeReadout.textContent = `Inner: ${Math.round(geo.inner.width)} × ${Math.round(geo.inner.height)} px`;
+            }
+          },
+          onClose: () => { this.controlsDialog = null; }
+        });
       }
-
-      // Self-documenting SVG & array-children makeElement syntax demo
-      const svgShowcase = makeElement('div', { className: 'st-svg-box' }, [
-        makeElement('span', { style: { fontSize: '11px', color: '#8b949e' } }, [
-          ['strong', { style: { color: '#00f2fe' } }, 'svg:'], ' syntax'
-        ]),
-        makeElement('svg:svg', { width: 108, height: 28, viewBox: '0 0 108 28' }, [
-          ['svg:rect', { x: 4, y: 4, width: 20, height: 20, rx: 4, fill: '#00f2fe', stroke: '#0d1117', 'stroke-width': 1.5 }],
-          ['svg:polygon', { points: '48,4 60,24 36,24', fill: '#facc15' }],
-          ['svg:circle', { cx: 78, cy: 14, r: 10, fill: '#ff5e7e' }],
-          ['svg:path', { d: 'M 94 22 Q 100 4 106 22', fill: 'none', stroke: '#3fb950', 'stroke-width': 2.5, 'stroke-linecap': 'round' }]
-        ])
-      ]);
-
-      const btnExtraDialog = makeElement('button', {
-        className: 'st-ctrl-btn',
-        onclick: () => this._spawnExtraDialog()
-      }, '🪟 Spawn Dialog Demo');
-
-      children.push(svgShowcase, btnExtraDialog, feedback, sizeReadout);
-
-      const content = makeElement('div', { className: 'st-ctrl-group' }, children);
-      const dlgW = isMobile ? Math.min(270, window.innerWidth - 24) : 260;
-      const dlgH = this.enable3D ? (isMobile ? 270 : 410) : 210;
-      const posX = isMobile ? 12 : 16;
-      const posY = isMobile ? Math.max(54, window.innerHeight - dlgH - 16) : 58;
-
-      this.controlsDialog = UITools.makeDialog({
-        env: this.env,
-        title: 'Controls',
-        contentElement: content,
-        size: [dlgW, dlgH],
-        position: [posX, posY],
-        onGeometryChange: (_box, geo) => {
-          if (geo?.inner) {
-            sizeReadout.textContent = `Inner: ${Math.round(geo.inner.width)} × ${Math.round(geo.inner.height)} px`;
-          }
-        },
-        onClose: () => { this.controlsDialog = null; }
-      });
-    }
   _spawnExtraDialog() {
     const idx = this.extraDialogs.length + 1;
     const body = makeElement('div', { className: 'st-ctrl-group' }, [
@@ -975,74 +977,74 @@ class StarterTemplate {
     }
 
   async _ensureAdvancedViewLoaded() {
-      if (this._advancedViewLoaded || !this.app) return true;
+        if (this._advancedViewLoaded || !this.app) return true;
 
-      if (typeof LunoLoader !== 'undefined' && typeof LunoLoader.lazyLoad === 'function') {
-        const toLoad = [];
-        if (typeof globalThis.ViewDepth3D === 'undefined') toLoad.push('Library/ViewDepth3D.js');
-        if (typeof globalThis.CameraViewTools === 'undefined') toLoad.push('Library/CameraViewTools.js');
-        if (toLoad.length > 0) await LunoLoader.lazyLoad(toLoad);
-      }
-
-      this._viewSettings = {
-        oscillationEnabled: false,
-        oscillationRadius: 0.08,
-        oscillationSpeed: 0.30
-      };
-
-      const domEl = this.app.renderer?.domElement;
-      if (domEl && typeof globalThis.ViewDepth3D !== 'undefined') {
-        this._cursorZoomCleanup = globalThis.ViewDepth3D.attachCursorZoom(domEl, {
-          THREE: this.app.THREE,
-          camera: this.app.camera,
-          controls: this.app.controls
-        });
-        this._cleanupFns.push(() => {
-          if (this._cursorZoomCleanup) {
-            this._cursorZoomCleanup();
-            this._cursorZoomCleanup = null;
+        if (typeof LunoLoader !== 'undefined') {
+          if (typeof LunoLoader.loadSlice === 'function') {
+            await LunoLoader.loadSlice('view3d');
+          } else if (typeof LunoLoader.lazyLoad === 'function') {
+            await LunoLoader.lazyLoad(['Library/ViewDepth3D.js', 'Library/CameraViewTools.js']);
           }
-        });
-      }
+        }
 
-      if (typeof globalThis.CameraViewTools !== 'undefined') {
-        this._wobbleCleanup = globalThis.CameraViewTools.installCameraWobble(
-          this.app.THREE,
-          this.app.camera,
-          this.app.controls,
-          {
-            getActiveManipulator: () => this._manipulator,
-            getSettings: () => this._viewSettings
-          }
-        );
-        this._cleanupFns.push(() => {
-          if (this._wobbleCleanup) {
-            this._wobbleCleanup();
-            this._wobbleCleanup = null;
-          }
-        });
-      }
-
-      if (domEl) {
-        const onDblClick = (event) => {
-          if (!this.app?.raycaster) return;
-          const rect = domEl.getBoundingClientRect();
-          const ndc = new this.app.THREE.Vector2(
-            ((event.clientX - rect.left) / rect.width) * 2 - 1,
-            -((event.clientY - rect.top) / rect.height) * 2 + 1
-          );
-          this.app.raycaster.setFromCamera(ndc, this.app.camera);
-          const hits = this.app.raycaster.intersectObjects(this.meshes.filter(m => m && m.visible), false);
-          this.flyToTarget(hits.length > 0 ? hits[0].object : (this.rootGroup || this.loadedModel));
+        this._viewSettings = {
+          oscillationEnabled: false,
+          oscillationRadius: 0.08,
+          oscillationSpeed: 0.30
         };
-        domEl.addEventListener('dblclick', onDblClick);
-        this._cleanupFns.push(() => domEl.removeEventListener('dblclick', onDblClick));
+
+        const domEl = this.app.renderer?.domElement;
+        if (domEl && typeof globalThis.ViewDepth3D !== 'undefined') {
+          this._cursorZoomCleanup = globalThis.ViewDepth3D.attachCursorZoom(domEl, {
+            THREE: this.app.THREE,
+            camera: this.app.camera,
+            controls: this.app.controls
+          });
+          this._cleanupFns.push(() => {
+            if (this._cursorZoomCleanup) {
+              this._cursorZoomCleanup();
+              this._cursorZoomCleanup = null;
+            }
+          });
+        }
+
+        if (typeof globalThis.CameraViewTools !== 'undefined') {
+          this._wobbleCleanup = globalThis.CameraViewTools.installCameraWobble(
+            this.app.THREE,
+            this.app.camera,
+            this.app.controls,
+            {
+              getActiveManipulator: () => this._manipulator,
+              getSettings: () => this._viewSettings
+            }
+          );
+          this._cleanupFns.push(() => {
+            if (this._wobbleCleanup) {
+              this._wobbleCleanup();
+              this._wobbleCleanup = null;
+            }
+          });
+        }
+
+        if (domEl) {
+          const onDblClick = (event) => {
+            if (!this.app?.raycaster) return;
+            const rect = domEl.getBoundingClientRect();
+            const ndc = new this.app.THREE.Vector2(
+              ((event.clientX - rect.left) / rect.width) * 2 - 1,
+              -((event.clientY - rect.top) / rect.height) * 2 + 1
+            );
+            this.app.raycaster.setFromCamera(ndc, this.app.camera);
+            const hits = this.app.raycaster.intersectObjects(this.meshes.filter(m => m && m.visible), false);
+            this.flyToTarget(hits.length > 0 ? hits[0].object : (this.rootGroup || this.loadedModel));
+          };
+          domEl.addEventListener('dblclick', onDblClick);
+          this._cleanupFns.push(() => domEl.removeEventListener('dblclick', onDblClick));
+        }
+
+        this._advancedViewLoaded = true;
+        return true;
       }
-
-      this._advancedViewLoaded = true;
-      return true;
-    }
-
   flyToTarget(targetObj) {
       if (!this.app || !targetObj || typeof globalThis.CameraViewTools === 'undefined') return null;
       const res = globalThis.CameraViewTools.flyToObject(
@@ -1059,23 +1061,34 @@ class StarterTemplate {
     }
 
   async _ensureAccuDrawLoaded() {
-      if (!this.app) return null;
-      if (!this._accuDrawSlice && typeof this.app.loadAccuDraw === 'function') {
-        this._accuDrawSlice = await this.app.loadAccuDraw({
-          size: 0.9,
-          center: [0, 0.02, 0],
-          showUi: false,
-          keyboard: true,
-          snapping: true,
-          viewMode: 'smart-drag',
-          wheelZoomMode: 'always',
-          keyboardContainer: this._stage3dEl
-        });
+        if (!this.app) return null;
+        if (!this._accuDrawSlice && typeof this.app.loadAccuDraw === 'function') {
+          this._accuDrawSlice = await this.app.loadAccuDraw({
+            size: 0.9,
+            center: [0, 0.02, 0],
+            showUi: false,
+            keyboard: true,
+            snapping: true,
+            active: false,
+            pauseKeyboardWhenInactive: false,
+            viewMode: 'smart-background',
+            wheelZoomMode: 'always',
+            keyboardContainer: this._stage3dEl,
+            onToolChange: (cmd) => {
+              const adapter = this._accuDrawSlice?.adapter;
+              if (!cmd && this._activeCadTool !== 'manipulate') {
+                this._activeCadTool = 'orbit';
+              } else if (cmd && adapter?.commands) {
+                const match = Object.keys(adapter.commands).find(k => adapter.commands[k] === cmd);
+                if (match) this._activeCadTool = match;
+              }
+              if (this._renderCadControls) this._renderCadControls();
+            }
+          });
+        }
+        this._cadToolsLoaded = true;
+        return this._accuDrawSlice;
       }
-      this._cadToolsLoaded = true;
-      return this._accuDrawSlice;
-    }
-
   async _selectCadTool(toolId) {
       this._activeCadTool = toolId || 'orbit';
 
@@ -1121,17 +1134,20 @@ class StarterTemplate {
     }
 
   async _ensureManipulatorLoaded() {
-      if (typeof ThreeJSLoader !== 'undefined' && typeof ThreeJSLoader.loadScript === 'function') {
-        const resolve = (p) => (typeof LunoLoader !== 'undefined' ? LunoLoader.resolveScriptUrl(p) : '/' + p);
-        if (typeof globalThis.ScenePropKit === 'undefined') {
-          await ThreeJSLoader.loadScript(resolve('Library/ScenePropKit.js'));
+        if (typeof LunoLoader !== 'undefined' && typeof LunoLoader.loadSlice === 'function') {
+          await LunoLoader.loadSlice('manipulator');
+          return;
         }
-        if (typeof globalThis.AccuDrawManipulator === 'undefined') {
-          await ThreeJSLoader.loadScript(resolve('Library/AccuDrawManipulator.js'));
+        if (typeof ThreeJSLoader !== 'undefined' && typeof ThreeJSLoader.loadScript === 'function') {
+          const resolve = (p) => (typeof LunoLoader !== 'undefined' ? LunoLoader.resolveScriptUrl(p) : '/' + p);
+          if (typeof globalThis.ScenePropKit === 'undefined') {
+            await ThreeJSLoader.loadScript(resolve('Library/ScenePropKit.js'));
+          }
+          if (typeof globalThis.AccuDrawManipulator === 'undefined') {
+            await ThreeJSLoader.loadScript(resolve('Library/AccuDrawManipulator.js'));
+          }
         }
       }
-    }
-
   buildInto(THREE, parentObj, opts = {}) {
       this.app = opts.app || { THREE, scene: parentObj || new THREE.Group() };
       const group = this._buildDemoPrimitives(parentObj || this.app.scene, {
