@@ -567,154 +567,161 @@ class StarterTemplate {
   }
 
   _openControlsDialog() {
-        const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
-        const feedback = makeElement('div', { className: 'st-status' }, 'Ready.');
-        this._feedbackEl = feedback;
-        const sizeReadout = makeElement('div', { style: { fontSize: '10px', color: '#8b949e', fontFamily: 'monospace' } }, 'Dialog: —');
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
+      const bridgeInfo = (typeof globalThis.LunoAppBridge !== 'undefined' && globalThis.LunoAppBridge.getInfo)
+        ? globalThis.LunoAppBridge.getInfo()
+        : null;
+      const bridgeStatusText = bridgeInfo?.lunoHostId
+        ? (bridgeInfo.isIframe ? '🌙 Linked to Luno (iframe) · Ready for RUN: APP' : '🌙 Linked to Luno (window) · Ready for RUN: APP')
+        : '🌙 Bridge Ready (RUN: APP enabled)';
 
-        const children = [];
+      const feedback = makeElement('div', { className: 'st-status' }, bridgeStatusText);
+      this._feedbackEl = feedback;
+      const sizeReadout = makeElement('div', { style: { fontSize: '10px', color: '#8b949e', fontFamily: 'monospace' } }, 'Dialog: —');
 
-        if (this.enable3D) {
-          const makeToggle = (id, label, checked, onChange) => {
-            const chk = makeElement('input', { type: 'checkbox', id, checked, onchange: (e) => onChange(e.target.checked) });
-            return makeElement('label', { className: 'st-chk-row', htmlFor: id }, [chk, label]);
-          };
+      const children = [];
 
-          const btnColors = makeElement('button', {
-            className: 'st-ctrl-btn primary',
-            onclick: () => {
-              this._randomizeColors();
-              feedback.textContent = 'Colors updated ' + new Date().toLocaleTimeString();
-            }
-          }, '🎲 Randomize Colors');
+      if (this.enable3D) {
+        const makeToggle = (id, label, checked, onChange) => {
+          const chk = makeElement('input', { type: 'checkbox', id, checked, onchange: (e) => onChange(e.target.checked) });
+          return makeElement('label', { className: 'st-chk-row', htmlFor: id }, [chk, label]);
+        };
 
-          const cadToolsSlot = makeElement('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } });
-          const renderCadControls = () => {
-            cadToolsSlot.innerHTML = '';
-            if (!this._cadToolsLoaded) {
-              cadToolsSlot.appendChild(makeElement('button', {
-                className: 'st-ctrl-btn',
-                onclick: async () => {
-                  feedback.textContent = 'Loading AccuDraw & CAD tools...';
-                  await this._ensureAccuDrawLoaded();
-                  renderCadControls();
-                  feedback.textContent = 'AccuDraw ready (pick a tool or press K for shortcuts).';
-                }
-              }, '🧭 Load AccuDraw & Tools'));
-              return;
-            }
+        const btnColors = makeElement('button', {
+          className: 'st-ctrl-btn primary',
+          onclick: () => {
+            this._randomizeColors();
+            feedback.textContent = 'Colors updated ' + new Date().toLocaleTimeString();
+          }
+        }, '🎲 Randomize Colors');
 
-            const tools = [
-              { id: 'orbit', label: 'Orbit' },
-              { id: 'path', label: 'Line' },
-              { id: 'curve', label: 'Curve' },
-              { id: 'arc', label: 'Arc' },
-              { id: 'rectangle', label: 'Rect' },
-              { id: 'circle', label: 'Circle' },
-              { id: 'move', label: 'Move' },
-              { id: 'delete', label: 'Del' },
-              { id: 'manipulate', label: 'Gizmo' }
-            ];
-            const pillRow = makeElement('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap' } }, tools.map(t =>
-              makeElement('button', {
-                className: 'st-ctrl-btn' + (this._activeCadTool === t.id ? ' primary' : ''),
-                style: { flex: '1 1 46px', padding: '4px 5px', fontSize: '11px' },
-                onclick: async () => {
-                  await this._selectCadTool(t.id);
-                  renderCadControls();
-                  feedback.textContent = 'Tool: ' + t.label;
-                }
-              }, t.label)
-            ));
-            cadToolsSlot.appendChild(pillRow);
-          };
-          this._renderCadControls = renderCadControls;
-          renderCadControls();
-
-          const advViewSlot = makeElement('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } });
-          this._advViewSlot = advViewSlot;
-          if (typeof this._renderAdvancedViewControls === 'function') {
-            this._renderAdvancedViewControls(advViewSlot, feedback);
+        const cadToolsSlot = makeElement('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } });
+        const renderCadControls = () => {
+          cadToolsSlot.innerHTML = '';
+          if (!this._cadToolsLoaded) {
+            cadToolsSlot.appendChild(makeElement('button', {
+              className: 'st-ctrl-btn',
+              onclick: async () => {
+                feedback.textContent = 'Loading AccuDraw & CAD tools...';
+                await this._ensureAccuDrawLoaded();
+                renderCadControls();
+                feedback.textContent = 'AccuDraw ready (pick a tool or press K for shortcuts).';
+              }
+            }, '🧭 Load AccuDraw & Tools'));
+            return;
           }
 
-          const dropZone = makeElement('div', { className: 'st-drop-zone' }, 'Drop .glb 3D model here');
-          dropZone.ondragover = (e) => { e.preventDefault(); dropZone.classList.add('dragover'); };
-          dropZone.ondragleave = () => { dropZone.classList.remove('dragover'); };
-          dropZone.ondrop = (e) => {
-            e.preventDefault();
-            dropZone.classList.remove('dragover');
-            const file = e.dataTransfer.files[0];
-            if (file && file.name.toLowerCase().endsWith('.glb')) {
-              this._loadGLB(file, feedback);
-            } else {
-              feedback.textContent = 'Please drop a .glb file.';
-            }
-          };
+          const tools = [
+            { id: 'orbit', label: 'Orbit' },
+            { id: 'path', label: 'Line' },
+            { id: 'curve', label: 'Curve' },
+            { id: 'arc', label: 'Arc' },
+            { id: 'rectangle', label: 'Rect' },
+            { id: 'circle', label: 'Circle' },
+            { id: 'move', label: 'Move' },
+            { id: 'delete', label: 'Del' },
+            { id: 'manipulate', label: 'Gizmo' }
+          ];
+          const pillRow = makeElement('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap' } }, tools.map(t =>
+            makeElement('button', {
+              className: 'st-ctrl-btn' + (this._activeCadTool === t.id ? ' primary' : ''),
+              style: { flex: '1 1 46px', padding: '4px 5px', fontSize: '11px' },
+              onclick: async () => {
+                await this._selectCadTool(t.id);
+                renderCadControls();
+                feedback.textContent = 'Tool: ' + t.label;
+              }
+            }, t.label)
+          ));
+          cadToolsSlot.appendChild(pillRow);
+        };
+        this._renderCadControls = renderCadControls;
+        renderCadControls();
 
-          children.push(
-            btnColors,
-            makeToggle('st-env-chk', 'HDR Environment Map', this.envEnabled, (on) => {
-              this.envEnabled = on;
-              if (this.app) this.app.setEnvironment(on);
-              feedback.textContent = on ? 'Environment map ON' : 'Environment map OFF';
-            }),
-            makeToggle('st-line-chk', 'Thick Line Halo (Line2)', true, (on) => {
-              if (this.thickLine) this.thickLine.visible = on;
-              feedback.textContent = on ? 'Thick line ON' : 'Thick line OFF';
-            }),
-            makeToggle('st-grid-chk', 'Ground Grid', true, (on) => {
-              if (this.grid) this.grid.visible = on;
-              feedback.textContent = on ? 'Grid ON' : 'Grid OFF';
-            }),
-            makeToggle('st-hover-chk', 'Enable hover', this.raycastingEnabled, (on) => {
-              this.raycastingEnabled = on;
-              feedback.textContent = on ? 'Hover ON' : 'Hover OFF';
-            }),
-            cadToolsSlot,
-            advViewSlot,
-            dropZone
-          );
+        const advViewSlot = makeElement('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } });
+        this._advViewSlot = advViewSlot;
+        if (typeof this._renderAdvancedViewControls === 'function') {
+          this._renderAdvancedViewControls(advViewSlot, feedback);
         }
 
-        const svgShowcase = makeElement('div', { className: 'st-svg-box' }, [
-          makeElement('span', { style: { fontSize: '11px', color: '#8b949e' } }, [
-            ['strong', { style: { color: '#00f2fe' } }, 'svg:'], ' syntax'
-          ]),
-          makeElement('svg:svg', { width: 108, height: 28, viewBox: '0 0 108 28' }, [
-            ['svg:rect', { x: 4, y: 4, width: 20, height: 20, rx: 4, fill: '#00f2fe', stroke: '#0d1117', 'stroke-width': 1.5 }],
-            ['svg:polygon', { points: '48,4 60,24 36,24', fill: '#facc15' }],
-            ['svg:circle', { cx: 78, cy: 14, r: 10, fill: '#ff5e7e' }],
-            ['svg:path', { d: 'M 94 22 Q 100 4 106 22', fill: 'none', stroke: '#3fb950', 'stroke-width': 2.5, 'stroke-linecap': 'round' }]
-          ])
-        ]);
+        const dropZone = makeElement('div', { className: 'st-drop-zone' }, 'Drop .glb 3D model here');
+        dropZone.ondragover = (e) => { e.preventDefault(); dropZone.classList.add('dragover'); };
+        dropZone.ondragleave = () => { dropZone.classList.remove('dragover'); };
+        dropZone.ondrop = (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('dragover');
+          const file = e.dataTransfer.files[0];
+          if (file && file.name.toLowerCase().endsWith('.glb')) {
+            this._loadGLB(file, feedback);
+          } else {
+            feedback.textContent = 'Please drop a .glb file.';
+          }
+        };
 
-        const btnExtraDialog = makeElement('button', {
-          className: 'st-ctrl-btn',
-          onclick: () => this._spawnExtraDialog()
-        }, '🪟 Spawn Dialog Demo');
-
-        children.push(svgShowcase, btnExtraDialog, feedback, sizeReadout);
-
-        const content = makeElement('div', { className: 'st-ctrl-group' }, children);
-        const dlgW = isMobile ? Math.min(270, window.innerWidth - 24) : 260;
-        const dlgH = this.enable3D ? (isMobile ? 270 : 420) : 210;
-        const posX = isMobile ? 12 : 16;
-        const posY = isMobile ? Math.max(54, window.innerHeight - dlgH - 16) : 58;
-
-        this.controlsDialog = UITools.makeDialog({
-          env: this.env,
-          title: 'Controls',
-          contentElement: content,
-          size: [dlgW, dlgH],
-          position: [posX, posY],
-          onGeometryChange: (_box, geo) => {
-            if (geo?.inner) {
-              sizeReadout.textContent = `Inner: ${Math.round(geo.inner.width)} × ${Math.round(geo.inner.height)} px`;
-            }
-          },
-          onClose: () => { this.controlsDialog = null; }
-        });
+        children.push(
+          btnColors,
+          makeToggle('st-env-chk', 'HDR Environment Map', this.envEnabled, (on) => {
+            this.envEnabled = on;
+            if (this.app) this.app.setEnvironment(on);
+            feedback.textContent = on ? 'Environment map ON' : 'Environment map OFF';
+          }),
+          makeToggle('st-line-chk', 'Thick Line Halo (Line2)', true, (on) => {
+            if (this.thickLine) this.thickLine.visible = on;
+            feedback.textContent = on ? 'Thick line ON' : 'Thick line OFF';
+          }),
+          makeToggle('st-grid-chk', 'Ground Grid', true, (on) => {
+            if (this.grid) this.grid.visible = on;
+            feedback.textContent = on ? 'Grid ON' : 'Grid OFF';
+          }),
+          makeToggle('st-hover-chk', 'Enable hover', this.raycastingEnabled, (on) => {
+            this.raycastingEnabled = on;
+            feedback.textContent = on ? 'Hover ON' : 'Hover OFF';
+          }),
+          cadToolsSlot,
+          advViewSlot,
+          dropZone
+        );
       }
+
+      const svgShowcase = makeElement('div', { className: 'st-svg-box' }, [
+        makeElement('span', { style: { fontSize: '11px', color: '#8b949e' } }, [
+          ['strong', { style: { color: '#00f2fe' } }, 'svg:'], ' syntax'
+        ]),
+        makeElement('svg:svg', { width: 108, height: 28, viewBox: '0 0 108 28' }, [
+          ['svg:rect', { x: 4, y: 4, width: 20, height: 20, rx: 4, fill: '#00f2fe', stroke: '#0d1117', 'stroke-width': 1.5 }],
+          ['svg:polygon', { points: '48,4 60,24 36,24', fill: '#facc15' }],
+          ['svg:circle', { cx: 78, cy: 14, r: 10, fill: '#ff5e7e' }],
+          ['svg:path', { d: 'M 94 22 Q 100 4 106 22', fill: 'none', stroke: '#3fb950', 'stroke-width': 2.5, 'stroke-linecap': 'round' }]
+        ])
+      ]);
+
+      const btnExtraDialog = makeElement('button', {
+        className: 'st-ctrl-btn',
+        onclick: () => this._spawnExtraDialog()
+      }, '🪟 Spawn Dialog Demo');
+
+      children.push(svgShowcase, btnExtraDialog, feedback, sizeReadout);
+
+      const content = makeElement('div', { className: 'st-ctrl-group' }, children);
+      const dlgW = isMobile ? Math.min(270, window.innerWidth - 24) : 260;
+      const dlgH = this.enable3D ? (isMobile ? 270 : 420) : 210;
+      const posX = isMobile ? 12 : 16;
+      const posY = isMobile ? Math.max(54, window.innerHeight - dlgH - 16) : 58;
+
+      this.controlsDialog = UITools.makeDialog({
+        env: this.env,
+        title: 'Controls',
+        contentElement: content,
+        size: [dlgW, dlgH],
+        position: [posX, posY],
+        onGeometryChange: (_box, geo) => {
+          if (geo?.inner) {
+            sizeReadout.textContent = `Inner: ${Math.round(geo.inner.width)} × ${Math.round(geo.inner.height)} px`;
+          }
+        },
+        onClose: () => { this.controlsDialog = null; }
+      });
+    }
   _spawnExtraDialog() {
     const idx = this.extraDialogs.length + 1;
     const body = makeElement('div', { className: 'st-ctrl-group' }, [
@@ -1199,6 +1206,29 @@ class StarterTemplate {
         grp.add(m);
       });
       return grp;
+    }
+
+  getLunoAppInfo() {
+      return {
+        name: this.meta?.name || 'StarterTemplate',
+        activeView: this.activeView,
+        enable3D: Boolean(this.enable3D),
+        meshCount: Array.isArray(this.meshes) ? this.meshes.length : 0,
+        meshNames: Array.isArray(this.meshes) ? this.meshes.map(m => m.name || m.type) : [],
+        activeCadTool: this._activeCadTool,
+        advancedViewLoaded: Boolean(this._advancedViewLoaded),
+        extraDialogsCount: Array.isArray(this.extraDialogs) ? this.extraDialogs.length : 0
+      };
+    }
+
+  onLunoBridgeActivity(detail) {
+      if (!detail || !this._feedbackEl) return;
+      if (detail.kind === 'exec-ok') {
+        const stepTag = detail.stepId ? ` #${detail.stepId}` : '';
+        this._feedbackEl.textContent = `🌙 Luno RUN: APP${stepTag} OK (${detail.ms}ms)`;
+      } else if (detail.kind === 'exec-error') {
+        this._feedbackEl.textContent = `❌ Luno RUN: APP error: ${detail.error || 'failed'}`;
+      }
     }
 }
 

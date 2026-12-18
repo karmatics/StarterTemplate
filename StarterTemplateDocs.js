@@ -123,14 +123,16 @@ class StarterTemplateDocs {
   }
 
   static sidebar_power_tools() {
-    return [
-      'Luno Workspace Power Tools (available from Luno header or RUN: CLIENT):\n' +
-      '• 🎨 SVG Lab (luno.svg() / data-action="svg-patch"): Zero-refresh 2D SVG tracing & pixel diffing (pull Luno/docs/LunoSvgLabDoc.js)\n' +
-      '• 🔬 GLB Lab (luno.glb(url)): Live 3D .glb mesh/material inspection & digest export (pull Luno/docs/LunoWebAndGlbScrapingDoc.js)\n' +
-      '• ✂️ Image Slicer (Library/SpriteAtlasKit.js + QuoraToys): Dual-BG matte knockout & sprite sheet slicing into single-atlas+JSON or individual sprites\n' +
-      '• 🕸️ Live Tab Bridge (luno.ext / luno.tp): Scripted DOM inspection & dictation testing across open browser tabs'
-    ];
-  }
+      return [
+        'Luno ↔ App Live Bridge & Workspace Power Tools:\n' +
+        '• 📱 RUN: APP (Built-in via Library/LunoAppBridge.js — auto-attached by LunoLoader): Luno can run live code directly inside this app (preferring the iframe or tab opened by Luno, or via LunoExtension). Receives (app, env) with `env.prev` / `env.steps` pipeline data, `env.log()`, and `env.sendToLuno()`. Expose `getLunoAppInfo()` and `onLunoBridgeActivity(detail)` on your app class for instant diagnostics.\n' +
+        '• 🔀 Ordered Pipeline: Combine `RUN: SERVER`, `RUN: LUNO`, and `RUN: APP` in one paste — they run in exact document order and automatically pass each step\'s return value into the next step\'s `prev` & `steps` (use `data-id="name"` and `data-reload="true"`).\n' +
+        '• 🎨 SVG Lab (luno.svg() in RUN: LUNO / data-action="svg-patch"): Zero-refresh 2D SVG tracing & pixel diffing\n' +
+        '• 🔬 GLB Lab (luno.glb(url) in RUN: LUNO): Live 3D .glb mesh/material inspection & digest export\n' +
+        '• ✂️ Image Slicer (Library/SpriteAtlasKit.js + QuoraToys): Dual-BG matte knockout & sprite sheet slicing\n' +
+        '• 🕸️ Live Tab Bridge (luno.ext / luno.tp in RUN: LUNO): Scripted DOM inspection across open browser tabs'
+      ];
+    }
 }
 
 /**
